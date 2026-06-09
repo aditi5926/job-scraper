@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Job Scraper — search jobs across many sites</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>🔎 Job Scraper</h1>
+    <p class="tagline">Search job boards and company career sites at once. Filter by level and recency.</p>
+  </header>
+
+  <main>
+    <form id="search-form">
+      <div class="row">
+        <label>
+          Keywords
+          <input type="text" id="query" placeholder="e.g. data scientist, backend engineer" />
+        </label>
+        <label>
+          Location
+          <input type="text" id="location" placeholder="e.g. Bangalore, Remote, New York" />
+        </label>
+      </div>
+
+      <div class="row">
+        <label>
+          Level
+          <select id="level"></select>
+        </label>
+        <label>
+          Posted within
+          <select id="age"></select>
+        </label>
+        <label>
+          Results per source
+          <input type="number" id="limit" value="25" min="1" max="100" />
+        </label>
+        <label>
+          Indeed/Glassdoor country
+          <input type="text" id="country" value="usa" />
+        </label>
+      </div>
+
+      <fieldset id="sources-fieldset">
+        <legend>Sources</legend>
+        <div id="sources"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Add any company by ATS slug <span class="hint">(Lever / SmartRecruiters / Greenhouse)</span></legend>
+        <div id="custom-rows"></div>
+        <button type="button" id="add-custom" class="ghost">+ Add company</button>
+      </fieldset>
+
+      <div class="actions">
+        <button type="submit" id="go">Search jobs</button>
+        <button type="button" id="export" class="ghost" disabled>Export CSV</button>
+        <span id="summary" class="summary"></span>
+      </div>
+    </form>
+
+    <p class="disclaimer">
+      ⓘ Company career sites (Zomato, Meesho, Amazon, Uber, Microsoft…) are reliable.
+      LinkedIn / Indeed / Glassdoor via JobSpy often get rate-limited from cloud servers —
+      run locally for best results there. Swiggy &amp; Flipkart need a one-time endpoint capture (see README).
+    </p>
+
+    <div id="status-banner"></div>
+
+    <div id="results-wrap">
+      <table id="results" hidden>
+        <thead>
+          <tr>
+            <th data-key="title">Title</th>
+            <th data-key="company">Company</th>
+            <th data-key="location">Location</th>
+            <th data-key="level">Level</th>
+            <th data-key="date_posted">Posted</th>
+            <th data-key="source">Source</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <p id="empty" class="empty" hidden>No jobs found. Try broader keywords, a wider date range, or more sources.</p>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
