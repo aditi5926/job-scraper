@@ -48,8 +48,6 @@ class LeverProvider(BaseProvider):
             loc = cats.get("location", "") or ""
             if not _text_matches(query, title, item.get("descriptionPlain", "")):
                 continue
-            if location and location.lower() not in loc.lower():
-                continue
             if not matches_level(title, level):
                 continue
             posted = item.get("createdAt")

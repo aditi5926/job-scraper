@@ -141,6 +141,105 @@ def within_age(value, max_age_hours: Optional[int]) -> bool:
 
 
 # --------------------------------------------------------------------------- #
+# Location matching
+# --------------------------------------------------------------------------- #
+# Job sites emit locations in wildly different shapes — "MH, IN", "US, WA, Seattle",
+# "Bangalore, Karnataka", "Remote" — so a naive substring filter either over-drops
+# (a job in "Bangalore" when you searched "India") or under-drops (Amazon returning
+# Seattle for an "India" search). We match at the COUNTRY level: we read a country
+# only from the FIRST or LAST comma-separated field (where job sites put the country
+# code/name), which avoids mistaking middle US state codes — "IN" (Indiana),
+# "CA" (California), "HR" (in "MH, IN") — for countries. City/state queries fall
+# back to substring matching.
+
+# All ISO 3166-1 alpha-2 country codes.
+_ISO2 = set(
+    "ad ae af ag ai al am ao aq ar as at au aw ax az ba bb bd be bf bg bh bi bj bl "
+    "bm bn bo bq br bs bt bv bw by bz ca cc cd cf cg ch ci ck cl cm cn co cr cu cv "
+    "cw cx cy cz de dj dk dm do dz ec ee eg eh er es et fi fj fk fm fo fr ga gb gd "
+    "ge gf gg gh gi gl gm gn gp gq gr gs gt gu gw gy hk hm hn hr ht hu id ie il im "
+    "in io iq ir is it je jm jo jp ke kg kh ki km kn kp kr kw ky kz la lb lc li lk "
+    "lr ls lt lu lv ly ma mc md me mf mg mh mk ml mm mn mo mp mq mr ms mt mu mv mw "
+    "mx my mz na nc ne nf ng ni nl no np nr nu nz om pa pe pf pg ph pk pl pm pn pr "
+    "ps pt pw py qa re ro rs ru rw sa sb sc sd se sg sh si sj sk sl sm sn so sr ss "
+    "st sv sx sy sz tc td tf tg th tj tk tl tm tn to tr tt tv tw tz ua ug um us uy "
+    "uz va vc ve vg vi vn vu wf ws ye yt za zm zw".split()
+)
+
+# Friendly names / aliases -> alpha-2 code (for queries and full-name locations).
+_NAME2CODE = {
+    "india": "in", "bharat": "in",
+    "united states": "us", "united states of america": "us", "usa": "us", "america": "us",
+    "united kingdom": "gb", "uk": "gb", "great britain": "gb", "britain": "gb", "england": "gb",
+    "uae": "ae", "united arab emirates": "ae", "dubai": "ae", "abu dhabi": "ae",
+    "canada": "ca", "germany": "de", "deutschland": "de", "france": "fr",
+    "singapore": "sg", "australia": "au", "ireland": "ie",
+    "netherlands": "nl", "holland": "nl", "japan": "jp", "china": "cn",
+    "brazil": "br", "brasil": "br", "mexico": "mx", "spain": "es", "espana": "es",
+    "italy": "it", "italia": "it", "poland": "pl", "philippines": "ph",
+    "indonesia": "id", "vietnam": "vn", "egypt": "eg", "israel": "il",
+    "switzerland": "ch", "sweden": "se", "south africa": "za", "south korea": "kr",
+}
+
+
+def _segment_country(seg: str) -> Optional[str]:
+    """Map one location segment to a country code, if it clearly names a country."""
+    s = seg.strip().lower()
+    if not s:
+        return None
+    if s in _NAME2CODE:
+        return _NAME2CODE[s]
+    letters = re.sub(r"[^a-z]", "", s)
+    if len(letters) == 2 and letters in _ISO2:
+        return letters
+    return None
+
+
+def _countries_in(text: str) -> set:
+    """Countries indicated by a location, read from its first/last fields + full names."""
+    if not text:
+        return set()
+    segs = [p for p in re.split(r"[,/|]", text) if p.strip()]
+    found = set()
+    for seg in ({segs[0], segs[-1]} if segs else set()):
+        c = _segment_country(seg)
+        if c:
+            found.add(c)
+    # Multi-word country names appearing anywhere (e.g. "...United States").
+    low = text.lower()
+    for name, code in _NAME2CODE.items():
+        if " " in name and name in low:
+            found.add(code)
+    return found
+
+
+def location_matches(job_location: str, query_location: str) -> bool:
+    """Heuristic, source-agnostic location filter.
+
+    * Empty query -> matches everything.
+    * Plain substring -> handles city/state/"remote" (e.g. "Bangalore", "New York").
+    * Country-level match -> "India" matches "MH, IN" and rejects "US, WA, Seattle".
+      If the job names a country, keep only when it matches; if the job names NO
+      recognizable country (e.g. "Bangalore, Karnataka"), keep it — we can't disprove it.
+    """
+    if not query_location:
+        return True
+    jl = (job_location or "").lower()
+    if not jl:
+        return True  # unknown job location -> don't drop
+    q_country = _segment_country(query_location)
+    if q_country:
+        # Country query: rely on country detection only. (Substring would wrongly
+        # match "india" inside "Indianapolis", so we don't use it here.)
+        job_countries = _countries_in(job_location)
+        if not job_countries:
+            return True  # job names no recognizable country -> can't disprove
+        return q_country in job_countries
+    # City/state/free-text query -> plain substring match.
+    return query_location.strip().lower() in jl
+
+
+# --------------------------------------------------------------------------- #
 # Provider contract
 # --------------------------------------------------------------------------- #
 

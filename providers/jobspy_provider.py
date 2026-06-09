@@ -54,7 +54,7 @@ class JobSpyProvider(BaseProvider):
 
         terms = " ".join(t for t in [query, level_query_terms(level)] if t).strip()
         kwargs = dict(
-            site_name=[self.site_name],
+            site_name=[self.site_key],  # JobSpy expects the lowercase key (e.g. "zip_recruiter")
             search_term=terms or query,
             location=location or None,
             results_wanted=min(max(limit, 1), 100),

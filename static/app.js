@@ -16,9 +16,10 @@ async function boot() {
   const res = await fetch("api/sources");
   CONFIG = await res.json();
 
-  // Level + age selects.
-  fillSelect($("#level"), CONFIG.levels, "any");
-  fillSelect($("#age"), CONFIG.age_presets, "7d");
+  // Level + age selects. Pass dedicated label maps so "any" reads correctly in
+  // each (the level "any" and age "any" share the value but need different text).
+  fillSelect($("#level"), CONFIG.levels, "any", LEVEL_LABELS);
+  fillSelect($("#age"), CONFIG.age_presets, "7d", AGE_LABELS);
 
   // Source checkboxes, grouped.
   const container = $("#sources");
@@ -46,25 +47,24 @@ async function boot() {
   addCustomRow(); // start with one empty custom-company row
 }
 
-function fillSelect(sel, values, def) {
+function fillSelect(sel, values, def, labels) {
   sel.innerHTML = "";
   for (const v of values) {
     const opt = document.createElement("option");
     opt.value = v;
-    opt.textContent = labelFor(v);
+    opt.textContent = (labels && labels[v]) || v;
     if (v === def) opt.selected = true;
     sel.appendChild(opt);
   }
 }
 
-function labelFor(v) {
-  const map = {
-    "24h": "Last 24 hours", "3d": "Last 3 days", "7d": "Last 7 days",
-    "30d": "Last 30 days", "any": "Any time",
-    "entry": "Entry", "mid": "Mid", "senior": "Senior", "staff": "Staff",
-  };
-  return map[v] || v;
-}
+const LEVEL_LABELS = {
+  any: "Any level", entry: "Entry", mid: "Mid", senior: "Senior", staff: "Staff",
+};
+const AGE_LABELS = {
+  "24h": "Last 24 hours", "3d": "Last 3 days", "7d": "Last 7 days",
+  "30d": "Last 30 days", any: "Any time",
+};
 
 // ---------------------------------------------------------------------------
 // Custom-company rows

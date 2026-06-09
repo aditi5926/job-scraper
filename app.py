@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from flask import Flask, jsonify, request, send_from_directory
 
 from providers import REGISTRY, custom_ats_options, make_custom, run_provider
+from providers.base import location_matches
 
 app = Flask(__name__, static_folder="static", static_url_path="")
 app.config["SECRET_KEY"] = os.environ.get("FLASK_SECRET_KEY", "dev-secret")
@@ -118,6 +119,19 @@ def search():
                 provider_jobs = jobs_part
             statuses.append(status)
             jobs.extend(j.to_dict() for j in provider_jobs)
+
+    # Consistent, source-agnostic location filter (sources report locations in
+    # incompatible formats, so we normalize here rather than per-provider).
+    if location:
+        jobs = [j for j in jobs if location_matches(j.get("location", ""), location)]
+        kept = {}
+        for j in jobs:
+            kept[j["source"]] = kept.get(j["source"], 0) + 1
+        for s in statuses:
+            if s["ok"]:
+                s["count"] = kept.get(s["source"], 0)
+                if s["count"] == 0:
+                    s["message"] = f"no jobs in “{location}”"
 
     deduped = _dedupe(jobs)
     deduped.sort(key=lambda j: j.get("date_posted") or "", reverse=True)

@@ -47,8 +47,6 @@ class GreenhouseProvider(BaseProvider):
             loc = (item.get("location", {}) or {}).get("name", "")
             if not _text_matches(query, title, item.get("content", "")):
                 continue
-            if location and location.lower() not in loc.lower():
-                continue
             if not matches_level(title, level):
                 continue
             posted = item.get("updated_at") or item.get("first_published")
